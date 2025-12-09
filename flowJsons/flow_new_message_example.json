@@ -1,0 +1,52 @@
+{
+  "meta": {
+    "version": 1,
+    "exportedAt": "2025-11-19T00:00:00.000Z"
+  },
+  "nodes": [
+    {
+      "id": "case_intro",
+      "type": "case",
+      "x": 200,
+      "y": 120,
+      "q": "Welcome to the program! Reply START to begin.",
+      "rows": [
+        {
+          "match": "START",
+          "resp": "start"
+        }
+      ],
+      "schedule": {
+        "start": "",
+        "end": "",
+        "days": [],
+        "indefinitely": false
+      },
+      "isRoot": true
+    },
+    {
+      "id": "ans_intro",
+      "type": "answer",
+      "x": 700,
+      "y": 120,
+      "text": "This is message one for the participant. [[New Message]] This is message two, which will be sent as a separate SMS immediately after the first.",
+      "followQ": "Anything else you’d li  ke to share today? [[New Message]] If not, we’ll check in with you again soon.",
+      "followRows": []
+    }
+  ],
+  "connections": [
+    {
+      "from": {
+        "node": "case_intro",
+        "port": "row",
+        "index": 0
+      },
+      "to": {
+        "node": "ans_intro",
+        "port": "in"
+      },
+      "owner": "case_intro"
+    }
+  ]
+}
+

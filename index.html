@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Case/Switch Visualizer</title>
+  <style>
+    :root {
+      --bg: #f0f4ff;
+      --grid: #d9e2ff;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #4b5563;
+      --primary: #1f3b73;
+      --primary-strong: #13305c;
+      --accent: #16a085;
+      --shadow: 0 18px 35px rgba(10,22,45,0.12);
+      --radius: 14px;
+      --selected: #e8f0ff;
+      --delete: #c2410c;
+      --tabs-h: 44px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; }
+    body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; color: var(--text); }
+
+    /* ===== Tabs Bar ===== */
+    #tabs {
+      position: fixed; top: 0; left: 0; right: 0; height: var(--tabs-h);
+      display: flex; gap: 8px; align-items: center; padding: 6px 10px;
+      background: var(--bg); border-bottom: 1px solid #e5e7eb; z-index: 200;
+    }
+    #tabs button {
+      border: none; background: none; padding: 8px 14px; border-radius: 10px;
+      cursor: pointer; font-weight: 700; color: #374151;
+    }
+    #tabs button.active { background: var(--primary); color: #fff; }
+
+    .toolbar { position: fixed; inset: 12px auto auto 12px; z-index: 100; background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 10px; display: flex; gap: 8px; align-items: center; border: 1px solid #d6ddf0; top: calc(12px + var(--tabs-h)); }
+    .zoombar { position: fixed; inset: 12px 12px auto auto; z-index: 100; background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 8px; display: flex; gap: 6px; align-items: center; border: 1px solid #d6ddf0; top: calc(12px + var(--tabs-h)); }
+    .btn { appearance: none; border: 1px solid #d0d7eb; background: #fff; color: #111827; padding: 9px 14px; border-radius: 12px; cursor: pointer; font-weight: 650; letter-spacing: .2px; transition: .15s transform ease, .15s background ease, box-shadow .15s ease; }
+    .btn:hover { background: #ecf2ff; box-shadow: 0 8px 18px rgba(19,48,92,0.15); }
+    .btn.primary { background: linear-gradient(135deg, var(--primary), var(--primary-strong)); color: white; border-color: var(--primary); }
+    .btn.primary:hover { filter: brightness(.98); box-shadow: 0 10px 22px rgba(19,48,92,0.22); }
+    .mini { font-size: 13px; padding: 7px 10px; }
+
+    #canvas { position: fixed; inset: 0; background: radial-gradient(circle at 10% 10%, rgba(31,59,115,0.06), transparent 18%), var(--bg); overflow: auto; }
+    #stageWrap { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; transform-origin: 0 0; }
+
+    #grid { position: absolute; inset: 0; z-index: 0; pointer-events: none;
+      background-image: linear-gradient(90deg, var(--grid) 1px, transparent 1px), linear-gradient(0deg, var(--grid) 1px, transparent 1px);
+      background-size: 18px 18px;
+      opacity: 0.6;
+    }
+    #wires {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .node {
+      position: absolute;
+      min-width: 200px;
+      background: var(--card);
+      border-radius: 16px;
+      box-shadow: 0 22px 40px rgba(12,28,64,0.15);
+      border: 1px solid #d6ddf0;
+      user-select: none;
+      transform: translate(0,0);
+      cursor: grab;
+      transition: background 0.1s ease, transform .06s ease, box-shadow .15s ease, border-color .15s ease;
+      z-index: 2;
+      overflow: visible;
+    }
+    .node.selected { border-color: var(--primary); box-shadow: 0 28px 46px rgba(19,48,92,0.2); }
+    .node:active { cursor: grabbing; }
+
+    .node .header {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e4e8f3;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-strong));
+      color: #ffffff;
+      border-top-left-radius: var(--radius);
+      border-top-right-radius: var(--radius);
+      font-size: 16px;
+      letter-spacing: .2px;
+    }
+    .node.answer .header { background: linear-gradient(135deg, #0d6b5a, #0a5447); }
+
+    .node .body {
+      padding: 10px 12px;
+      display: grid;
+      gap: 10px;
+      font-size: 15px;
+      background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+    }
+
+    label { font-size: 13px; color: #374151; font-weight: 600; }
+    input[type="text"], textarea, select {
+      width: 100%;
+      border: 1px solid #cdd5ea;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 15px;
+      background: #f9fbff;
+      transition: border-color .12s ease, box-shadow .12s ease;
+    }
+    input[type="text"]:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(31,59,115,0.15);
+    }
+    textarea { min-height: 64px; resize: vertical; }
+
+    .case-rows { display: flex; flex-direction: column; gap: 4px; }
+    .row { position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 9px 11px; background: #f5f7ff; border: 1px solid #dbe3f7; border-radius: 12px; box-shadow: 0 6px 14px rgba(19,48,92,.08); }
+    .row > div:first-child { display: flex; flex-direction: column; gap: 4px; min-width: 110px; }
+    .row label { margin: 0; color:#3b4251; }
+    .row input { padding: 8px 11px; background: #fff; font-size: 15px; border: 1px solid #cdd5ea; border-radius: 10px; }
+    .row .rport { position: static; transform: none; width: 12px; height: 12px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+
+    .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; font-size:12px; border-radius:999px; background:#e6eefc; color:#0f1f3f; letter-spacing:.3px; }
+    .node .footer { display:flex; gap:8px; }
+    .node.case { min-width: 240px; }
+    .port { width: 12px; height: 12px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+
+    .link-handle {
+      position:absolute;
+      right:-32px;
+      top:50%;
+      transform: translateY(-50%);
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      width:28px;
+      height:28px;
+      border-radius:14px;
+      background: #f59e0b;
+      color:#0f172a;
+      font-weight:800;
+      cursor: pointer;
+      border: 1px solid rgba(15,23,42,0.35);
+      box-shadow: 0 4px 10px rgba(15,23,42,0.25);
+      transition: background .12s ease, transform .12s ease, box-shadow .12s ease;
+      z-index: 5;
+    }
+    .link-handle:hover { background: #fbbf24; transform: translateY(-50%) scale(1.06); box-shadow: 0 6px 14px rgba(15,23,42,0.35); }
+
+    .inport, .oport{
+      position:absolute; top:50%; transform:translateY(-50%);
+      width:12px; height:12px; border-radius:50%;
+      background:var(--primary);
+      box-shadow:0 0 0 3px rgba(37,99,235,.15);
+    }
+    .inport{ left:-6px; }
+    .oport{ right:-6px; }
+
+    .trash { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: #fee2e2; color: var(--delete); font-weight: bold; font-size: 14px; cursor: pointer; transition: transform 0.1s ease, background 0.2s ease; z-index: 3; }
+    .trash:hover { background: #fecaca; transform: scale(1.1); }
+
+    .poof { position: absolute; font-size: 20px; pointer-events: none; animation: poof 0.6s ease-out forwards; z-index: 4; }
+    @keyframes poof { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(2) translateY(-10px); } }
+    .particle { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fde68a; opacity: .9; pointer-events: none; animation: drift .6s ease-out forwards; }
+    @keyframes drift { 0% { transform: translate(0,0) scale(1); opacity: .9; } 100% { transform: translate(var(--dx), var(--dy)) scale(0.3); opacity: 0; } }
+    .vanish { animation: shrinkfade .22s ease-in forwards; }
+    @keyframes shrinkfade { 0% { opacity: 1; transform: translate(var(--x), var(--y)) scale(1); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(.7); } }
+
+    .hint { position: fixed; bottom: 12px; left: 12px; color: #4b5563; font-size: 13px; background: rgba(255,255,255,.8); padding:8px 10px; border-radius: 8px; border:1px solid #e5e7eb; box-shadow: var(--shadow) }
+
+    /* ===== Case Schedule UI ===== */
+    .case-schedule {
+      border-top: 1px dashed #e5e7eb;
+      padding-top: 6px;
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .case-schedule-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .case-schedule-row input[type="date"] {
+      flex: 1;
+      font-size: 11px;
+      padding: 4px 6px;
+    }
+    .case-schedule-days {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .case-schedule-days label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      background: #f3f4f6;
+      border-radius: 999px;
+      padding: 2px 6px;
+    }
+    .case-schedule-days input[type="checkbox"] {
+      width: 11px;
+      height: 11px;
+    }
+    .case-schedule-indef {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .case-schedule-indef input[type="checkbox"] {
+      width: 12px;
+      height: 12px;
+    }
+
+    /* ===== Inspector ===== */
+    #inspectorWrap { position: fixed; top: 0; right: 0; height: 100%; width: 380px; z-index: 120; pointer-events: none; }
+    #inspector { position: absolute; inset: 0 0 0 auto; width: 380px; background: #3a3a3a; color: #f8fafc; border-left: 1px solid #232323; box-shadow: -12px 0 30px rgba(0,0,0,.18); transform: translateX(100%); transition: transform .18s ease; pointer-events: auto; display: flex; flex-direction: column; }
+    #inspector.open { transform: translateX(0); }
+    .insp-header { padding: 14px 14px 10px; font-weight: 700; font-size: 16px; background: #2f2f2f; border-bottom: 1px solid #242424; display:flex; align-items:center; gap:8px; }
+    .insp-body { padding: 14px; overflow: auto; display: grid; gap: 12px; }
+    .insp-card { background: #2f2f2f; border: 1px solid #242424; border-radius: 10px; padding: 10px; }
+    .insp-label { font-size: 12px; color: #cbd5e1; margin-bottom: 6px; display:block; }
+    .insp-text { width: 100%; min-height: 140px; background:#111; color:#e5e7eb; border:1px solid #444; border-radius: 8px; padding:10px; font: inherit; }
+    .insp-input { width: 100%; background:#111; color:#e5e7eb; border:1px solid #444; border-radius: 8px; padding:8px 10px; font: inherit; }
+    .insp-row { display:flex; gap:8px; align-items:center; }
+    .insp-actions { padding: 12px 14px; border-top: 1px solid #242424; background:#2f2f2f; display:grid; gap:8px; }
+    .button-white { background: #e5e7eb; border: 0; border-radius: 10px; padding: 10px 12px; font-weight: 700; cursor:pointer; color:#111827; }
+    .button-danger { background: #fecaca; color:#7f1d1d; border:0; border-radius:10px; padding:10px 12px; font-weight:700; cursor:pointer; }
+
+    .qr-handle { width:24px; text-align:center; opacity:.9; }
+    .qr-controls { display:flex; gap:4px; }
+    .qr-del { background:#4b5563; border:0; border-radius:6px; padding:4px 6px; color:#fff; cursor:pointer; }
+    .qr-order { background:#6b7280; border:0; border-radius:6px; padding:4px 6px; color:#fff; cursor:pointer; }
+
+    /* ===== Preview panel ===== */
+    .preview-toggle{
+      position:fixed; right:12px; bottom:12px; z-index:140;
+      background:#111827; color:#fff; border-radius:999px; padding:10px 14px;
+      font-weight:700; cursor:pointer; box-shadow:var(--shadow);
+      border:1px solid #0b1220;
+    }
+    .preview-panel{
+      position:fixed; right:12px; bottom:60px; width:340px; max-height:70vh; z-index:140;
+      background:#ffffff; border:1px solid #e5e7eb; border-radius:14px; box-shadow:var(--shadow);
+      display:none; overflow:hidden; flex-direction:column;
+    }
+    .preview-panel.open{ display:flex; }
+
+    .preview-head{
+      background:#111827; color:#fff; padding:10px 12px; display:flex; align-items:center; gap:8px; font-weight:700;
+    }
+    .preview-body{
+      padding:10px 12px;
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      overflow:hidden;
+    }
+    .preview-buttons{
+      order:2;
+      display:flex;
+      gap:8px;
+      justify-content:flex-end;
+      margin-top:8px;
+      flex-wrap:wrap;
+    }
+    .preview-buttons .pbtn{
+      background:#eef2ff; border:1px solid #dbe3ff; color:#1e2a78; border-radius:999px; padding:6px 10px; cursor:pointer; font-weight:700; font-size:13px;
+    }
+    .preview-msgs{
+      order:1;
+      flex:1;
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      overflow-y:auto;
+    }
+
+    .bubble{ border:1px solid #e5e7eb; background:#fafafa; padding:8px 10px; border-radius:12px; font-size:14px; max-width:85%; align-self:flex-start; }
+    .bubble.user{ background:#e0f2fe; border-color:#bae6fd; align-self:flex-end; text-align:right; }
+    .bubble.bot{ background:#ecfdf5; border-color:#bbf7d0; }
+
+    /* Typing indicator (... bubble) */
+    .bubble.bot.typing{
+      display:inline-flex;
+      align-items:center;
+      gap:4px;
+      min-height:24px;
+      padding:6px 10px;
+      background:#ecfdf5;
+      border-color:#bbf7d0;
+    }
+    .bubble.bot.typing .dot{
+      width:6px;
+      height:6px;
+      border-radius:999px;
+      background:#16a34a;
+      opacity:.4;
+      animation: typingBounce 1s infinite ease-in-out;
+    }
+    .bubble.bot.typing .dot:nth-child(2){ animation-delay:.15s; }
+    .bubble.bot.typing .dot:nth-child(3){ animation-delay:.3s; }
+    @keyframes typingBounce{
+      0%, 80%, 100% { transform: translateY(0); opacity:.4; }
+      40% { transform: translateY(-3px); opacity:1; }
+    }
+
+    /* Chatbot bubble / iframe — improved card-like appearance */
+    .chatbot-bubble{
+      padding: 12px;
+      background: transparent;
+      border: none;
+      max-width: 1100px;
+      width: 100%;
+      align-self: center;
+      display:flex;
+      justify-content:center;
+    }
+    .chatbot-frame{
+      width: 100%;
+      max-width: 1060px;
+      min-height: 380px;
+      border: 1px solid rgba(15,23,42,0.06);
+      border-radius: 12px;
+      display: block;
+      box-shadow: 0 10px 30px rgba(2,6,23,0.12);
+      background: #fff;
+      overflow: hidden;
+    }
+
+    .preview-select{ flex:1; }
+
+    /* ===== Tab containers ===== */
+    #tab-flow { display: block; }
+    #tab-users { display: none; height: calc(100vh - var(--tabs-h)); }
+    #tab-users iframe { width: 100%; height: 100%; border: 0; }
+    #tab-analytics { display: none; height: calc(100vh - var(--tabs-h)); overflow:auto; }
+    .a-card{max-width:1100px;margin:20px auto;background:#fff;border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,.06);padding:16px;border:1px solid #e5e7eb;}
+    .a-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:10px;}
+    .a-stat{padding:12px;border:1px solid #e5e7eb;border-radius:10px;background:#f9fafb;}
+    .a-stat strong{display:block;font-size:14px;color:#111827;margin-bottom:6px;}
+    .a-table{width:100%;border-collapse:collapse;font-size:13px;}
+    .a-table th,.a-table td{padding:8px;border-top:1px solid #e5e7eb;text-align:left;}
+    .badge{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;border:1px solid #e5e7eb;background:#f8fafc;font-size:13px;color:#111827;}
+    .badge .meta{color:#475569;font-size:12px;}
+    /* Flow picker overlay */
+    #flowPicker{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f8fafc;z-index:300;}
+    #flowPicker.hidden{display:none;}
+    #flowPicker .panel{width:min(960px,94vw);background:#fff;border:1px solid #e5e7eb;border-radius:14px;box-shadow:0 30px 80px rgba(15,23,42,.18);padding:18px;display:grid;gap:14px;}
+    #flowPicker .panel h3{margin:0;font-size:18px;display:flex;align-items:center;gap:8px;}
+    #flowPicker .panel h3 span{display:inline-flex;width:28px;height:28px;border-radius:8px;align-items:center;justify-content:center;background:#eef2ff;color:#1e2a78;font-weight:800;}
+    #flowPicker .panel p{margin:0;font-size:13px;color:#475569;}
+    #flowPicker .actions{display:flex;gap:8px;justify-content:flex-end;}
+    #flowPicker .list-wrap{border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;background:#f8fafc;max-height:420px;overflow-y:auto;}
+    #flowPicker .table{width:100%;border-collapse:collapse;}
+    #flowPicker .table th,#flowPicker .table td{padding:12px 10px;border-bottom:1px solid #e5e7eb;font-size:13px;text-align:left;}
+    #flowPicker .table th{color:#475569;text-transform:uppercase;letter-spacing:.02em;font-size:12px;background:#f9fafb;}
+    #flowPicker .row-btn{all:unset;display:contents;cursor:pointer;}
+    #flowPicker .table tr:hover{background:#eef2ff;}
+    #flowPicker .table tr.selected{background:#e0f2fe;}
+    #flowPicker .status{font-size:12px;color:#6b7280;}
+    #flowPicker .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+    #flowPicker .search{flex:1;display:flex;align-items:center;gap:8px;border:1px solid #e5e7eb;border-radius:10px;padding:8px 10px;background:#fff;}
+    #flowPicker .search input{border:0;outline:none;flex:1;font:inherit;}
+    #flowPicker .pill{display:inline-flex;align-items:center;padding:4px 8px;border-radius:999px;background:#eef2ff;color:#1e2a78;font-weight:700;font-size:12px;}
+  </style>
+</head>
+<body>
+
+  <!-- Tabs + toolbar -->
+  <nav id="tabs">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <button data-tab="flow" class="active">Flow Editor</button>
+      <button data-tab="users">Users</button>
+      <button data-tab="analytics">Analytics</button>
+    </div>
+    <div id="flowToolbar" style="display:flex;align-items:center;gap:8px;margin-left:auto;">
+      <button id="undoBtn" class="btn">Undo</button>
+      <button id="exportBtn" class="btn">Export</button>
+      <button id="importBtn" class="btn">Import</button>
+      <button id="addAnswer" class="btn primary">＋ Add Message</button>
+      <button id="addCase" class="btn">＋ Add Choice</button>
+      <label style="display:flex;align-items:center;gap:8px;margin-right:8px">
+        <input id="demoPhone" class="input" placeholder="Phone (e.g. +15551234567)" style="width:200px;" />
+      </label>
+      <button id="btnSendTestSMS" class="btn">Send Test SMS</button>
+    </div>
+  </nav>
+
+	  <!-- FLOW TAB -->
+  <div id="tab-flow">
+
+    <div class="zoombar">
+      <span style="color:#6b7280; font-size:12px;">Zoom</span>
+      <button id="zoomOut" class="btn" title="Zoom Out">🔍−</button>
+      <button id="zoomIn" class="btn" title="Zoom In">🔍＋</button>
+      <button id="zoomReset" class="btn" title="Reset View">Reset</button>
+      <button id="zoomFit" class="btn" title="Fit all nodes">Fit</button>
+      <button id="zoomSpread" class="btn" title="Evenly spread out all blocks">Spread</button>
+    </div>
+
+    <div id="canvas">
+      <div id="stageWrap">
+        <div id="grid"></div>
+        <svg id="wires"></svg>
+        <div id="zoomPivot" style="position:absolute;width:10px;height:10px;border-radius:50%;background:red;opacity:0;pointer-events:none;z-index:99;transform:translate(-50%,-50%);"></div>
+      </div>
+    </div>
+
+    <!-- Inspector -->
+    <div id="inspectorWrap" aria-hidden="true">
+      <aside id="inspector" role="complementary" aria-label="Node Inspector">
+        <div class="insp-header">Chat Box: Multiple Choice</div>
+        <div class="insp-body">
+          <div class="insp-card">
+            <label class="insp-label">Message</label>
+            <textarea id="inspPrompt" class="insp-text" placeholder="Hi there…"></textarea>
+          </div>
+
+          <div class="insp-card" id="inspQuickRepliesCard">
+            <div class="insp-row" style="justify-content:space-between;">
+              <span class="insp-label" style="margin:0">Quick replies</span>
+              <button id="inspAddReply" class="button-white" style="padding:6px 10px; font-size:12px;">＋ Add Quick Reply</button>
+            </div>
+            <div id="inspReplies"></div>
+            <div class="insp-checkbox">
+              <input id="inspMulti" type="checkbox" />
+              <label for="inspMulti">Enable multi-select quick replies</label>
+            </div>
+          </div>
+
+          <details class="insp-card">
+            <summary style="cursor:pointer">Show advanced</summary>
+            <div style="margin-top:10px; display:grid; gap:8px;">
+              <label class="insp-label">Test value (for Run)</label>
+              <input id="inspTest" class="insp-input" placeholder="Type a value and Run…" />
+            </div>
+          </details>
+        </div>
+        <div class="insp-actions">
+          <button id="inspSave" class="button-white">Save</button>
+          <div class="insp-row" style="gap:8px;">
+            <button id="inspMakeRoot" class="btn mini" title="Make this node the logical root">Make root</button>
+            <button id="inspDuplicate" class="btn mini">Duplicate</button>
+            <button id="inspDelete" class="button-danger">Delete Node</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Preview toggle + panel -->
+    <div id="previewToggle" class="preview-toggle">Preview</div>
+    <div id="previewPanel" class="preview-panel">
+      <div class="preview-head">
+        Preview
+        <div style="margin-left:auto;display:flex;gap:6px;align-items:center;">
+          <button id="previewReset" class="btn mini">Reset</button>
+          <button id="previewClose" class="btn mini">✕</button>
+        </div>
+      </div>
+      <div class="preview-body">
+        <div style="display:flex;align-items:center;gap:6px;font-size:12px;">
+          <span style="color:#6b7280;">Date</span>
+          <input id="previewDate" type="date" class="preview-select" />
+          <button id="previewDateToday" type="button" class="btn mini">Today</button>
+        </div>
+        <div id="previewButtons" class="preview-buttons"></div>
+        <div id="previewMsgs" class="preview-msgs"></div>
+      </div>
+    </div>
+
+        <div class="hint">Use the mouse wheel to zoom (scroll down = zoom out, scroll up = zoom in). Drag the empty background to pan.</div>
+        <div class="hint" style="bottom: 54px; font-size: 11px; opacity: 0.85;" id="buildStamp">Build: loading…</div>
+      </div>
+
+  <!-- USERS TAB -->
+  <div id="tab-users">
+    <iframe src="users.html" title="Users"></iframe>
+  </div>
+
+  <!-- ANALYTICS TAB -->
+  <div id="tab-analytics">
+    <div class="a-card">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;">
+        <h3 style="margin:0;">Overview</h3>
+        <div id="aFlowInfo" class="badge" title="Current flow flag and file"></div>
+      </div>
+      <div class="a-grid" id="aTotals"></div>
+    </div>
+    <div class="a-card">
+      <h3 style="margin:0 0 10px;">Groups</h3>
+      <table class="a-table" id="aGroups">
+        <thead><tr><th>Group</th><th>Users</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="a-card">
+      <h3 style="margin:0 0 10px;">Flags</h3>
+      <table class="a-table" id="aFlags">
+        <thead><tr><th>Flag</th><th>Active</th><th>Inactive</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="a-card">
+      <h3 style="margin:0 0 10px;">SMS Choices</h3>
+      <table class="a-table" id="aChoices">
+        <thead><tr><th>Case</th><th>Choice</th><th>Count</th><th>Last Reply</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Flow picker (blocks until a flow is chosen) -->
+  <div id="flowPicker">
+    <div class="panel">
+      <h3><span>📁</span>Select a flow</h3>
+      <p>Choose a flow JSON from <code>flowJsons/</code> or upload a file.</p>
+      <div class="toolbar">
+        <div class="search">
+          <input id="flowPickerSearch" placeholder="Search flows…" />
+        </div>
+        <button id="flowPickerRefresh" class="btn">Refresh list</button>
+        <label class="btn" for="flowPickerFile">Upload…</label>
+        <input id="flowPickerFile" type="file" accept=".json" style="display:none;">
+      </div>
+      <div class="list-wrap">
+        <table class="table">
+          <thead><tr><th>Name</th><th>Exported</th></tr></thead>
+          <tbody id="flowPickerList"></tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <button id="flowPickerCancel" class="btn">Cancel</button>
+        <button id="flowPickerLoad" class="btn primary">Load Flow</button>
+      </div>
+      <div id="flowPickerStatus" class="status"></div>
+    </div>
+  </div>
+
+  <!-- Tab switcher -->
+  <script>
+  (function(){
+    const tabs = document.querySelectorAll('#tabs button[data-tab]');
+    const flow = document.getElementById('tab-flow');
+    const users = document.getElementById('tab-users');
+    const analytics = document.getElementById('tab-analytics');
+    const flowToolbar = document.getElementById('flowToolbar');
+
+    function show(tab){
+      tabs.forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      flow.style.display      = (tab === 'flow')      ? 'block' : 'none';
+      users.style.display     = (tab === 'users')     ? 'block' : 'none';
+      if (analytics) analytics.style.display = (tab === 'analytics') ? 'block' : 'none';
+      if (flowToolbar) {
+        flowToolbar.style.display = (tab === 'flow') ? 'flex' : 'none';
+      }
+      if (tab === 'analytics' && typeof window.renderAnalytics === 'function') {
+        window.renderAnalytics();
+      }
+    }
+
+    tabs.forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
+    // Always start on Flow tab
+    show('flow');
+  })();
+  </script>
+
+  <!-- Flow picker logic -->
+  <script>
+    (function(){
+      const picker = document.getElementById('flowPicker');
+      if (!picker) return;
+      const list = document.getElementById('flowPickerList');
+      const searchInput = document.getElementById('flowPickerSearch');
+      const refreshBtn = document.getElementById('flowPickerRefresh');
+      const loadBtn = document.getElementById('flowPickerLoad');
+      const cancelBtn = document.getElementById('flowPickerCancel');
+      const statusEl = document.getElementById('flowPickerStatus');
+      const fileInput = document.getElementById('flowPickerFile');
+      let selectedPath = '';
+      let flows = [];
+
+      function setStatus(msg){ if (statusEl) statusEl.textContent = msg; }
+
+      function renderList(filter=''){
+        if (!list) return;
+        const needle = filter.trim().toLowerCase();
+        list.innerHTML = '';
+        let count = 0;
+        flows
+          .filter(f => !needle || f.name.toLowerCase().includes(needle))
+          .forEach(f=>{
+            count++;
+            const tr = document.createElement('tr');
+            tr.className = selectedPath === f.path ? 'selected' : '';
+            tr.innerHTML = `
+              <td>${f.name}</td>
+              <td>${f.exportedAt || '—'}</td>
+            `;
+            tr.addEventListener('click', ()=>{
+              selectedPath = f.path;
+              list.querySelectorAll('tr').forEach(r=>r.classList.remove('selected'));
+              tr.classList.add('selected');
+            });
+            list.appendChild(tr);
+          });
+        if (!count){
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td colspan="2">No flows match.</td>`;
+          list.appendChild(tr);
+        }
+      }
+
+      async function fetchList(){
+        let names = [];
+        try {
+          setStatus('Listing flowJsons/ ...');
+          const res = await fetch('flowJsons/');
+          if (res.ok){
+            const html = await res.text();
+            names = [...html.matchAll(/href=\"([^\"]+\\.json)\"/gi)].map(m=>m[1]);
+          }
+        } catch (_) {}
+
+        // Fallback: probe a few known filenames if directory listing failed/empty
+        if (!names.length){
+          const candidates = ['flow.json','testFlow.json','flowVideo.json','flow_new_message_example.json','flow_three_branch.json'];
+          const found = [];
+          for (const c of candidates){
+            try {
+              const r = await fetch(`flowJsons/${c}`, { method:'GET' });
+              if (r.ok) found.push(c);
+            } catch(_) {}
+          }
+          names = found;
+        }
+
+        flows = [];
+        const seen = new Set();
+        for (const m of names){
+          if (seen.has(m)) continue;
+          seen.add(m);
+          const path = `flowJsons/${m}`;
+          let exportedAt = '';
+          try {
+            const r = await fetch(path);
+            if (r.ok){
+              const json = await r.json();
+              if (json && json.meta){
+                exportedAt = json.meta.exportedAt || '';
+              }
+            }
+          } catch(_){}
+          flows.push({ name: m, path, exportedAt });
+        }
+        if (flows.length){
+          selectedPath = flows[0].path;
+        }
+        renderList(searchInput ? searchInput.value : '');
+
+        if (!names.length){
+          setStatus('No flow JSONs found in flowJsons/. Upload one to start.');
+        } else {
+          setStatus('');
+        }
+      }
+
+      async function loadFlow(path){
+        const p = path || selectedPath;
+        if (!p) { alert('Pick a flow to load.'); return; }
+        try {
+          setStatus('Loading flow...');
+          const res = await fetch(p);
+          if (!res.ok) throw new Error(res.statusText);
+          const data = await res.json();
+          data.meta = data.meta || {};
+          data.meta.fileName = p.split('/').pop();
+          restoreFlow(data);
+          if (!window.__LATEST_GRAPH__) window.__LATEST_GRAPH__ = {};
+          window.__LATEST_GRAPH__.meta = { ...(window.__LATEST_GRAPH__.meta||{}), flag: data.meta.flag || '', fileName: data.meta.fileName };
+          if (typeof refreshPreviewCases === 'function') refreshPreviewCases();
+          picker.classList.add('hidden');
+          setStatus('');
+        } catch (e){
+          console.error(e);
+          setStatus('Failed to load flow: ' + e.message);
+        }
+      }
+
+      if (refreshBtn) refreshBtn.onclick = fetchList;
+      if (loadBtn) loadBtn.onclick = ()=> loadFlow();
+      if (cancelBtn) cancelBtn.onclick = ()=> { setStatus(''); picker.classList.add('hidden'); };
+      if (searchInput) searchInput.addEventListener('input', ()=> renderList(searchInput.value));
+      if (fileInput) {
+        fileInput.addEventListener('change', (e)=>{
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = ev=>{
+            try {
+              const data = JSON.parse(ev.target.result);
+              data.meta = data.meta || {};
+              data.meta.fileName = file.name;
+              restoreFlow(data);
+              if (!window.__LATEST_GRAPH__) window.__LATEST_GRAPH__ = {};
+              window.__LATEST_GRAPH__.meta = { ...(window.__LATEST_GRAPH__.meta||{}), flag: data.meta.flag || '', fileName: data.meta.fileName };
+              if (typeof refreshPreviewCases === 'function') refreshPreviewCases();
+              picker.classList.add('hidden');
+              setStatus('');
+              selectedPath = '';
+            } catch(err){
+              console.error(err);
+              setStatus('Upload failed: invalid JSON');
+            }
+          };
+          reader.readAsText(file);
+        });
+      }
+
+      // show picker on load
+      picker.classList.remove('hidden');
+      fetchList();
+    })();
+  </script>
+
+  <!-- Existing app scripts -->
+  <script src="js/util.js"></script>
+  <script src="js/core.js?v=2"></script>
+  <script src="js/preview.js?v=4"></script>
+  <script src="js/flowio.js"></script>
+  <script src="js/autosave.js"></script>
+  <script>
+    (function(){
+      const LS_KEY = 'users_table_v1';
+      window.renderAnalytics = function renderAnalytics(){
+        let data = [];
+        try { data = JSON.parse(localStorage.getItem(LS_KEY) || '[]') || []; }
+      catch(e){ data = []; }
+      if (!Array.isArray(data)) data = [];
+
+      const totalsEl = document.getElementById('aTotals');
+      const flowInfo = document.getElementById('aFlowInfo');
+      const groupsEl = document.querySelector('#aGroups tbody');
+      const flagsEl  = document.querySelector('#aFlags tbody');
+      const choicesEl = document.querySelector('#aChoices tbody');
+      if (totalsEl) totalsEl.innerHTML='';
+      if (groupsEl) groupsEl.innerHTML='';
+      if (flagsEl) flagsEl.innerHTML='';
+      if (choicesEl) choicesEl.innerHTML='';
+
+      const uniq = arr => Array.from(new Set(arr || []));
+      // Strip all flags (including schedule triggers) since we're not using flags right now.
+      data = data.map(u => ({ ...u, flags: [], inactiveFlags: [] }));
+      try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch(_){}
+
+      let total = data.length;
+      let active = data.filter(u => String(u.active||'true')==='true').length;
+      let unsub = data.filter(u => String(u.unsubscribed||'false')==='true').length;
+      let started = data.filter(u => (u.started_at||'').trim()).length;
+
+      const cards = [
+        {label:'Total Users', val: total},
+        {label:'Active', val: active},
+        {label:'Unsubscribed', val: unsub},
+        {label:'Started Program', val: started}
+      ];
+      if (totalsEl){
+        totalsEl.innerHTML = cards.map(c=>`<div class="a-stat"><strong>${c.label}</strong><div>${c.val}</div></div>`).join('');
+      }
+
+      // Flow info (flag + filename if known)
+      if (flowInfo){
+        const flag = (window.__LATEST_GRAPH__ && window.__LATEST_GRAPH__.meta && window.__LATEST_GRAPH__.meta.flag) || '';
+        const fileName = (window.__LATEST_GRAPH__ && window.__LATEST_GRAPH__.meta && window.__LATEST_GRAPH__.meta.fileName) || '';
+        const label = flag || 'No flag set';
+        const fileLabel = fileName ? `(${fileName})` : '';
+        flowInfo.innerHTML = `<strong>${label}</strong> <span class="meta">${fileLabel}</span>`;
+      }
+
+      const groupCounts = new Map();
+      data.forEach(u=>{
+        uniq(u.groups).forEach(g=>{
+          const k = g.trim();
+          if (!k) return;
+          groupCounts.set(k, (groupCounts.get(k)||0)+1);
+        });
+      });
+      if (groupsEl){
+        if (!groupCounts.size){
+          groupsEl.innerHTML = '<tr><td colspan="2">No groups</td></tr>';
+        } else {
+          [...groupCounts.entries()].sort((a,b)=>b[1]-a[1]).forEach(([g,c])=>{
+            const tr=document.createElement('tr');
+            tr.innerHTML=`<td>${g}</td><td>${c}</td>`;
+            groupsEl.appendChild(tr);
+          });
+        }
+      }
+
+      const flagActive = new Map();
+      const flagInactive = new Map();
+      if (flagsEl){
+        flagsEl.innerHTML = '<tr><td colspan="3">Flags are disabled for now.</td></tr>';
+      }
+
+      // Choice stats from backend (if available)
+      if (choicesEl){
+        choicesEl.innerHTML = '<tr><td colspan="4">Loading…</td></tr>';
+        fetch('http://localhost:5002/api/stats')
+          .then(r => r.json())
+          .then(payload => {
+            const stats = (payload && payload.stats) || {};
+            choicesEl.innerHTML = '';
+            const rows = [];
+            Object.entries(stats).forEach(([, cases])=>{
+              Object.entries(cases || {}).forEach(([caseId, choices])=>{
+                Object.entries(choices || {}).forEach(([choice, info])=>{
+                  rows.push({
+                    caseId,
+                    choice,
+                    count: info.count || 0,
+                    last: info.last_at || '—'
+                  });
+                });
+              });
+            });
+            if (!rows.length){
+              choicesEl.innerHTML = '<tr><td colspan="4">No SMS replies recorded yet.</td></tr>';
+              return;
+            }
+            rows.sort((a,b)=> b.count - a.count);
+            rows.forEach(r=>{
+              const tr = document.createElement('tr');
+              tr.innerHTML = `<td>${r.caseId}</td><td>${r.choice}</td><td>${r.count}</td><td>${r.last}</td>`;
+              choicesEl.appendChild(tr);
+            });
+          })
+          .catch(()=>{
+            choicesEl.innerHTML = '<tr><td colspan="4">Could not load stats.</td></tr>';
+          });
+      }
+    };
+  })();
+  </script>
+
+  <script>
+    (function(){
+      const el = document.getElementById('buildStamp');
+      if (!el) return;
+      const modified = document.lastModified;
+      const dt = modified ? new Date(modified) : null;
+      const label = (dt && !isNaN(dt)) ? dt.toLocaleString() : (modified || 'unknown');
+      el.textContent = 'Build: ' + label;
+    })();
+  </script>
+
+  <!-- Live graph → Email-to-SMS + reply picker -->
+  <script>
+    // ===== Graph access (expects window.__LATEST_GRAPH__ = { nodes, connections }) =====
+    function getGraph() {
+      if (window.__LATEST_GRAPH__ && Array.isArray(window.__LATEST_GRAPH__.nodes)) {
+        return window.__LATEST_GRAPH__;
+      }
+      if (window.graph && Array.isArray(window.graph.nodes)) return window.graph;
+      if (window.state && Array.isArray(window.state.nodes)) return window.state;
+      if (window.flowState && Array.isArray(window.flowState.nodes)) return window.flowState;
+
+      if (window.FlowIO && typeof window.FlowIO.exportJSON === "function") {
+        try {
+          const data = window.FlowIO.exportJSON();
+          if (data && Array.isArray(data.nodes)) {
+            window.__LATEST_GRAPH__ = {
+              nodes: data.nodes,
+              connections: data.connections || data.edges || []
+            };
+            return window.__LATEST_GRAPH__;
+          }
+        } catch (e) {
+          console.warn("FlowIO.exportJSON() failed in getGraph():", e);
+        }
+      }
+      return null;
+    }
+
+    function normalizeCaseSchedule(node) {
+      const sched = (node && node.schedule) || {};
+      const start = (sched.start || "").trim();
+      const end   = (sched.end || "").trim();
+      const days  = Array.isArray(sched.days) ? sched.days.slice() : [];
+      const indefinitely = !!sched.indefinitely;
+      return { start, end, days, indefinitely };
+    }
+
+    function caseHasScheduleNode(node) {
+      const s = normalizeCaseSchedule(node);
+      const hasRange = !!(s.start || s.end);
+      const hasDays  = s.days.length > 0;
+      const hasIndef = !!s.indefinitely;
+      return hasRange || hasDays || hasIndef;
+    }
+
+    function isCaseActiveForDateNode(node, dateObj) {
+      const sched = normalizeCaseSchedule(node);
+      const hasRange = !!(sched.start || sched.end);
+      const hasDays  = sched.days.length > 0;
+      const hasIndef = !!sched.indefinitely;
+
+      // If this Case has no schedule configured at all,
+      // it is only considered when *no* Cases in the flow have schedules.
+      // That selection logic lives in getRootCaseNode().
+      if (!hasRange && !hasDays && !hasIndef) return true;
+
+      const yyyy = dateObj.getFullYear();
+      const mm = String(dateObj.getMonth() + 1).padStart(2,'0');
+      const dd = String(dateObj.getDate()).padStart(2,'0');
+      const todayStr = `${yyyy}-${mm}-${dd}`;
+
+      // Date range
+      if (sched.start && todayStr < sched.start) return false;
+      if (sched.end && !sched.indefinitely && todayStr > sched.end) return false;
+
+      // Days of week filter (if any)
+      if (hasDays) {
+        const dayCodes = ['sun','mon','tue','wed','thu','fri','sat'];
+        const dow = dayCodes[dateObj.getDay()];
+        const set = new Set(sched.days);
+        if (!set.has(dow)) return false;
+      }
+
+      return true;
+    }
+
+    function getActiveDateForFlow(){  
+      // Reuse the preview date pic ker if set, else use today.
+      const picker = document.getElementById('previewDate');
+      if (picker && picker.value){
+        const parts = picker.value.split('-').map(Number);
+        if (parts.length === 3 && parts.every(n => !Number.isNaN(n))) {
+          const [y,m,d] = parts;
+          return new Date(y, m - 1, d);
+        }
+      }
+      return new Date();
+    }
+
+    function getRootCaseNode() {
+      const g = getGraph();
+      if (!g) return null;
+
+      const nodes = g.nodes || [];
+      const conns = g.connections || g.edges || [];
+
+      const caseNodes = nodes.filter(n => (n.type || "").toLowerCase() === "case");
+      if (!caseNodes.length) return null;
+
+      const today = getActiveDateForFlow();
+      const scheduled = caseNodes.filter(caseHasScheduleNode);
+
+      let active;
+      if (scheduled.length) {
+        // At least one Case has a schedule → only consider scheduled Cases for matching.
+        active = scheduled.filter(n => isCaseActiveForDateNode(n, today));
+      } else {
+        // No schedules anywhere → behave like the old logic (first/root Case wins).
+        active = caseNodes.slice();
+      }
+
+      if (!active.length) return null;
+
+      // Prefer explicit root flag (from data-root → isRoot in JSON)
+      const rooted = active.find(n => n.isRoot === true || n.isRoot === "true");
+      if (rooted) return rooted;
+
+      // Otherwise, pick a node that is not a target of any connection
+      const targets = new Set(conns.map(c => c.to && c.to.node).filter(Boolean));
+      const graphRoot = active.find(n => !targets.has(n.id));
+      return graphRoot || active[0];
+    }
+
+    // Prefer the live preview selection (previewStartCaseId) so the toolbar send
+    // matches whatever the preview is showing, including date overrides.
+    function getStartCaseFromDom() {
+      if (!window.previewStartCaseId && typeof window.refreshPreviewCases === 'function') {
+        window.refreshPreviewCases();
+      }
+      const startId = window.previewStartCaseId;
+      if (!startId) return null;
+      const node = document.getElementById(startId);
+      if (!node || !node.classList.contains('case')) return null;
+      const q = node.querySelector('.q')?.value || node.querySelector('.q')?.textContent || '';
+      const rows = [...node.querySelectorAll('.case-rows .row')].map(row => ({
+        match: row.querySelector('.match')?.value || '',
+        resp:  row.querySelector('.resp')?.value  || ''
+      }));
+      return { q, rows };
+    }
+
+    function getRootCaseQuestion() {
+      const domCase = getStartCaseFromDom();
+      if (domCase) return domCase.q || "";
+      const root = getRootCaseNode();
+      return root ? (root.q || root.text || "") : "";
+    }
+
+    function getRootCaseRows() {
+      const domCase = getStartCaseFromDom();
+      if (domCase) return domCase.rows || [];
+      const root = getRootCaseNode();
+      return root && Array.isArray(root.rows) ? root.rows : [];
+    }
+
+    function getFollowupNodeForRow(rowIndex) {
+      const g = getGraph();
+      const root = getRootCaseNode();
+      if (!g || !root) return null;
+
+      const conns = g.connections || g.edges || [];
+      const nodes = g.nodes || [];
+
+      const conn = conns.find(c =>
+        c.from &&
+        c.from.node === root.id &&
+        c.from.port === "row" &&
+        c.from.index === rowIndex &&
+        c.to &&
+        c.to.node
+      );
+      if (!conn) return null;
+      return nodes.find(n => n.id === conn.to.node) || null;
+    }
+
+    // ===== Reads Phone/Carrier from toolbar and calls Flask gateway =====
+    function readDestination() {
+      const phoneEl = document.getElementById('demoPhone');
+      const phone = (phoneEl?.value || '').trim();
+      return { phone };
+    }
+
+    async function sendViaGateway(text) {
+      const { phone } = readDestination();
+      if (!phone) { alert("Enter a phone number (e.g., +15551234567)."); return false; }
+
+      try {
+        const res = await fetch("http://localhost:5002/api/send-twilio-sms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone, message: text })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          alert("Send failed: " + (data.error || res.statusText));
+          return false;
+        }
+        return true;
+      } catch (err) {
+        console.error(err);
+        alert("Network error sending SMS");
+        return false;
+      }
+    }
+
+    async function sendFollowUpForRow(rowIndex) {
+      const ansNode = getFollowupNodeForRow(rowIndex);
+      if (!ansNode) { alert("No follow-up node found for that answer row."); return; }
+      const text = ansNode.followQ || ansNode.text || "";
+      if (!text.trim()) { alert("Follow-up text is empty."); return; }
+      const ok = await sendViaGateway(text);
+      if (ok) alert("Follow-up sent!");
+    }
+
+    // ===== Modal to choose a simulated user reply (from Case rows) =====
+    function presentResponsePrompt() {
+      const rows = getRootCaseRows();
+      if (!rows.length) { alert("This Case has no answer rows."); return; }
+
+      const overlay = document.createElement('div');
+      overlay.style.cssText = `
+        position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:9999;
+        display:flex; align-items:center; justify-content:center;
+      `;
+      const card = document.createElement('div');
+      card.style.cssText = `
+        width:min(520px, 90vw); background:#fff; border:1px solid #e5e7eb; border-radius:14px;
+        box-shadow:0 20px 50px rgba(0,0,0,.18); padding:16px; display:grid; gap:12px;
+        font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto;
+      `;
+      card.innerHTML = `
+        <div style="font-weight:800; font-size:16px;">Pick the user's reply</div>
+        <div id="respBtnWrap" style="display:grid; gap:8px;"></div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input id="freeResp" placeholder="...or type reply and press Enter" style="flex:1; border:1px solid #e5e7eb; border-radius:10px; padding:8px 10px;" />
+          <button id="cancelPrompt" class="btn" style="border:1px solid #e5e7eb; padding:8px 12px; border-radius:10px; background:#f3f4f6;">Cancel</button>
+        </div>
+      `;
+      overlay.appendChild(card);
+      document.body.appendChild(overlay);
+
+      const wrap = card.querySelector('#respBtnWrap');
+      rows.forEach((r, i) => {
+        const b = document.createElement('button');
+        b.className = 'btn';
+        b.style.cssText = 'justify-self:start; border:1px solid #e5e7eb; padding:8px 12px; border-radius:999px; background:#eef2ff; font-weight:700;';
+        b.textContent = r.match || r.resp || `Reply ${i+1}`;
+        b.addEventListener('click', async () => {
+          document.body.removeChild(overlay);
+          await sendFollowUpForRow(i);
+        });
+        wrap.appendChild(b);
+      });
+
+      const input = card.querySelector('#freeResp');
+      input.addEventListener('keydown', async (e) => {
+        if (e.key === 'Enter') {
+          const val = input.value.trim().toLowerCase();
+          if (!val) return;
+          const idx = rows.findIndex(r => (r.match || '').trim().toLowerCase() === val);
+          document.body.removeChild(overlay);
+          if (idx >= 0) {
+            await sendFollowUpForRow(idx);
+          } else {
+            alert('No matching row for: ' + val);
+          }
+        }
+      });
+
+      card.querySelector('#cancelPrompt').addEventListener('click', () => {
+        document.body.removeChild(overlay);
+      });
+    }
+
+    // ===== Entry: send root Case then prompt for a reply =====
+    async function sendFirstCaseQuestion() {
+      const text = getRootCaseQuestion();
+      if (!text || !text.trim()) {
+        alert("No active Case message found. Make sure your flow has at least one Case node with a non-empty message, and that its schedule (date range + days) includes today, then export/import the graph.");
+        return;
+      }
+      const ok = await sendViaGateway(text);
+      if (ok) presentResponsePrompt();
+    }
+
+    // Wire the toolbar button
+    const smsBtn = document.getElementById("btnSendTestSMS");
+    if (smsBtn) {
+      smsBtn.addEventListener("click", sendFirstCaseQuestion);
+    }
+
+    // Console helper:
+    window.sendFollowUpForRow = sendFollowUpForRow;
+  </script>
+</body>
+</html>

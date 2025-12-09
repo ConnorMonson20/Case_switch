@@ -1,0 +1,53 @@
+{
+  "meta": {
+    "version": 1,
+    "exportedAt": "2024-11-19T00:00:00.000Z",
+    "flag": "VIDEO_DEMO",
+    "fileName": "flowVideo.json"
+  },
+  "nodes": [
+    {
+      "id": "case_video",
+      "type": "case",
+      "x": 200,
+      "y": 120,
+      "q": "Want to watch our quick intro video?",
+      "rows": [
+        { "match": "Yes", "resp": "yes" },
+        { "match": "No", "resp": "no" }
+      ],
+      "schedule": { "start": "", "end": "", "days": [], "indefinitely": false },
+      "isRoot": true
+    },
+    {
+      "id": "ans_video",
+      "type": "answer",
+      "x": 700,
+      "y": 60,
+      "text": "Great! Here’s the video: https://youtu.be/dQw4w9WgXcQ",
+      "followQ": "Thoughts on the video?",
+      "followRows": []
+    },
+    {
+      "id": "ans_no",
+      "type": "answer",
+      "x": 700,
+      "y": 240,
+      "text": "No worries. Reply START anytime to get it.",
+      "followQ": "",
+      "followRows": []
+    }
+  ],
+  "connections": [
+    {
+      "from": { "node": "case_video", "port": "row", "index": 0 },
+      "to": { "node": "ans_video", "port": "in" },
+      "owner": "case_video"
+    },
+    {
+      "from": { "node": "case_video", "port": "row", "index": 1 },
+      "to": { "node": "ans_no", "port": "in" },
+      "owner": "case_video"
+    }
+  ]
+}

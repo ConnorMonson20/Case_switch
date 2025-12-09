@@ -1,0 +1,285 @@
+{
+  "meta": {
+    "version": 1,
+    "exportedAt": "2025-12-05T23:57:15.821Z",
+    "flag": ""
+  },
+  "nodes": [
+    {
+      "id": "case_root",
+      "x": 1103.4109466552734,
+      "y": 1198.3591876220703,
+      "type": "case",
+      "q": "Choose a path to explore:",
+      "rows": [
+        {
+          "match": "Option A",
+          "resp": ""
+        },
+        {
+          "match": "Option B",
+          "resp": ""
+        },
+        {
+          "match": "Option C",
+          "resp": ""
+        }
+      ],
+      "schedule": {
+        "start": "",
+        "end": "",
+        "days": [],
+        "indefinitely": false
+      },
+      "isRoot": true
+    },
+    {
+      "id": "case_a",
+      "x": 1828.6479565429688,
+      "y": 632.0639606323242,
+      "type": "case",
+      "q": "You picked A. Which A-path?",
+      "rows": [
+        {
+          "match": "A1",
+          "resp": ""
+        },
+        {
+          "match": "A2",
+          "resp": ""
+        }
+      ],
+      "schedule": {
+        "start": "",
+        "end": "",
+        "days": [],
+        "indefinitely": false
+      },
+      "isRoot": false
+    },
+    {
+      "id": "case_b",
+      "x": 1813.7109863281248,
+      "y": 1142.1234161376954,
+      "type": "case",
+      "q": "You picked B. Which B-path?",
+      "rows": [
+        {
+          "match": "B1",
+          "resp": ""
+        },
+        {
+          "match": "B2",
+          "resp": ""
+        }
+      ],
+      "schedule": {
+        "start": "",
+        "end": "",
+        "days": [],
+        "indefinitely": false
+      },
+      "isRoot": false
+    },
+    {
+      "id": "case_c",
+      "x": 1824.3286621093748,
+      "y": 1643.4559661865235,
+      "type": "case",
+      "q": "You picked C. Which C-path?",
+      "rows": [
+        {
+          "match": "C1",
+          "resp": ""
+        },
+        {
+          "match": "C2",
+          "resp": ""
+        }
+      ],
+      "schedule": {
+        "start": "",
+        "end": "",
+        "days": [],
+        "indefinitely": false
+      },
+      "isRoot": false
+    },
+    {
+      "id": "ans_a1",
+      "x": 2846.328681640625,
+      "y": 275.3928254699707,
+      "type": "answer",
+      "text": "Path A1 response.",
+      "followQ": "Anything else on A1?",
+      "followRows": [],
+      "delaySeconds": null,
+      "mediaUrl": ""
+    },
+    {
+      "id": "ans_a2",
+      "x": 2822.4549926757813,
+      "y": 636.5402680664063,
+      "type": "answer",
+      "text": "Path A2 response.",
+      "followQ": "Anything else on A2?",
+      "followRows": [],
+      "delaySeconds": null,
+      "mediaUrl": ""
+    },
+    {
+      "id": "ans_b1",
+      "x": 2809.2239453125,
+      "y": 1011.4677722167969,
+      "type": "answer",
+      "text": "Path B1 response.",
+      "followQ": "Anything else on B1?",
+      "followRows": [],
+      "delaySeconds": null,
+      "mediaUrl": ""
+    },
+    {
+      "id": "ans_b2",
+      "x": 2785.3972045898436,
+      "y": 1410.728603515625,
+      "type": "answer",
+      "text": "Path B2 response.",
+      "followQ": "Anything else on B2?",
+      "followRows": [],
+      "delaySeconds": null,
+      "mediaUrl": ""
+    },
+    {
+      "id": "ans_c1",
+      "x": 2802.839970703125,
+      "y": 1839.4297290039062,
+      "type": "answer",
+      "text": "Path C1 response.",
+      "followQ": "Anything else on C1?",
+      "followRows": [],
+      "delaySeconds": null,
+      "mediaUrl": ""
+    },
+    {
+      "id": "ans_c2",
+      "x": 2814.1039697265624,
+      "y": 2255.440614013672,
+      "type": "answer",
+      "text": "Path C2 response.",
+      "followQ": "Anything else on C2?",
+      "followRows": [],
+      "delaySeconds": null,
+      "mediaUrl": ""
+    }
+  ],
+  "connections": [
+    {
+      "from": {
+        "node": "case_root",
+        "port": "row",
+        "index": 0
+      },
+      "to": {
+        "node": "case_a",
+        "port": "in"
+      },
+      "owner": "case_root"
+    },
+    {
+      "from": {
+        "node": "case_root",
+        "port": "row",
+        "index": 1
+      },
+      "to": {
+        "node": "case_b",
+        "port": "in"
+      },
+      "owner": "case_root"
+    },
+    {
+      "from": {
+        "node": "case_root",
+        "port": "row",
+        "index": 2
+      },
+      "to": {
+        "node": "case_c",
+        "port": "in"
+      },
+      "owner": "case_root"
+    },
+    {
+      "from": {
+        "node": "case_a",
+        "port": "row",
+        "index": 0
+      },
+      "to": {
+        "node": "ans_a1",
+        "port": "in"
+      },
+      "owner": "case_a"
+    },
+    {
+      "from": {
+        "node": "case_a",
+        "port": "row",
+        "index": 1
+      },
+      "to": {
+        "node": "ans_a2",
+        "port": "in"
+      },
+      "owner": "case_a"
+    },
+    {
+      "from": {
+        "node": "case_b",
+        "port": "row",
+        "index": 0
+      },
+      "to": {
+        "node": "ans_b1",
+        "port": "in"
+      },
+      "owner": "case_b"
+    },
+    {
+      "from": {
+        "node": "case_b",
+        "port": "row",
+        "index": 1
+      },
+      "to": {
+        "node": "ans_b2",
+        "port": "in"
+      },
+      "owner": "case_b"
+    },
+    {
+      "from": {
+        "node": "case_c",
+        "port": "row",
+        "index": 0
+      },
+      "to": {
+        "node": "ans_c1",
+        "port": "in"
+      },
+      "owner": "case_c"
+    },
+    {
+      "from": {
+        "node": "case_c",
+        "port": "row",
+        "index": 1
+      },
+      "to": {
+        "node": "ans_c2",
+        "port": "in"
+      },
+      "owner": "case_c"
+    }
+  ]
+}

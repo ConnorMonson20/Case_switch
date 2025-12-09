@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Users — Local CSV + Groups</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  body{font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto;background:#f6f7fb;color:#111;margin:0}
+  .wrap{max-width:1600px;margin:28px auto;padding:0 16px}
+  .card{background:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.06);padding:18px}
+  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  input[type="file"]{display:none}
+  .btn{border:1px solid #e5e7eb;background:#fff;border-radius:10px;padding:10px 12px;cursor:pointer;font-size:13px;white-space:nowrap}
+  .btn.primary{background:#2563eb;color:#fff;border:none}
+  .input{border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:12px 10px;border-top:1px solid #eef0f5;text-align:left;vertical-align:top}
+  th{font-size:12px;color:#4b5563;text-transform:uppercase;letter-spacing:.02em}
+  .pill{display:inline-flex;gap:6px;align-items:center;font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid #e5e7eb;margin:2px 6px 0 0;background:#f3f4f6}
+  .pill.inactive{background:#f8fafc;border-color:#e5e7eb;color:#6b7280}
+  .pill.unsub{background:#fee2e2;border-color:#fecaca;color:#991b1b}
+  .pill .meta{display:none;font-weight:600;color:#475569}
+  .pill.show-meta .meta{display:inline}
+  .pill button{all:unset;cursor:pointer;font-weight:700;opacity:.6}
+  .flag-pill{cursor:pointer;}
+  .flag-pill:hover{background:#e0f2fe;border-color:#bfdbfe;}
+
+  /* Flag detail modal */
+  #flagModal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);z-index:200;}
+  #flagModal.show{display:flex;}
+  #flagModal .panel{background:#fff;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.18);padding:18px;max-width:360px;width:90%;display:grid;gap:10px;border:1px solid #e5e7eb;}
+  #flagModal .panel h3{margin:0;font-size:16px;}
+  #flagModal .row{display:flex;justify-content:space-between;gap:8px;font-size:13px;}
+  #flagModal .row span{color:#475569;}
+  .muted{color:#6b7280}
+  .phone{color:#2563eb}
+  .right{margin-left:auto}
+  .note{font-size:12px;color:#6b7280}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:24px;z-index:50}
+  .modal.show{display:flex}
+  .panel{width:min(760px,95vw);max-height:85vh;overflow:auto;background:#fff;border-radius:14px;box-shadow:0 30px 60px rgba(0,0,0,.25)}
+  .panel .hd{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #eef0f5}
+  .panel .bd{padding:16px}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .row{display:flex;flex-direction:column;gap:6px}
+  .group-editor{display:flex;flex-wrap:wrap;gap:8px;border:1px solid #e5e7eb;border-radius:10px;padding:8px}
+  .group-editor input{border:none;outline:none;min-width:120px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="toolbar">
+      <input id="q" class="input" placeholder="Search users…" />
+      <select id="active" class="input">
+        <option value="all">All</option>
+        <option value="true">Active only</option>
+        <option value="false">Inactive only</option>
+      </select>
+      <input id="groupFilter" class="input" placeholder="Filter by group (e.g. Group5)" />
+      <span class="right"></span>
+      <label class="btn" for="csv">Upload CSV</label>
+      <input id="csv" type="file" accept=".csv">
+      <button id="btnExport" class="btn">Export CSV</button>
+      <button id="btnSaveAll" class="btn primary">Save CSVs</button>
+      <button id="btnAdd" class="btn primary">Add User</button>
+    </div>
+
+    <div id="fsNote" class="note" style="display:none; margin: -4px 0 8px;">
+      Your browser doesn’t allow true overwrite saves; downloads will create new files (e.g., “(1)”). Use Chrome/Edge desktop for in-place overwrite.
+    </div>
+
+    <table id="tbl">
+      <thead>
+        <tr>
+          <th>User Id</th><th>First</th><th>Last</th><th>Phone</th><th>Email</th><th>Groups</th><th>Flags</th><th>Inactive Flags</th><th>Started</th><th>Unsubscribed</th><th></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal" id="modal">
+  <div class="panel">
+    <div class="hd">
+      <strong id="modalTitle">Add User</strong>
+      <button id="closeModal" class="btn">✕</button>
+    </div>
+    <div class="bd">
+      <div class="grid">
+        <div class="row"><label>User ID</label><input id="f_id" class="input"></div>
+        <div class="row"><label>Active</label>
+          <select id="f_active" class="input"><option value="true">true</option><option value="false">false</option></select>
+        </div>
+        <div class="row"><label>First Name</label><input id="f_first" class="input"></div>
+        <div class="row"><label>Last Name</label><input id="f_last" class="input"></div>
+        <div class="row"><label>Phone</label><input id="f_phone" class="input" placeholder="+15551234567"></div>
+        <div class="row"><label>Email</label><input id="f_email" class="input" placeholder="name@example.com"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label>Groups</label>
+        <div id="groupsBox" class="group-editor">
+          <input id="groupInput" placeholder="type group and press Enter">
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label>Flags (optional, pipe-separated)</label>
+        <input id="f_flags" class="input" placeholder="SUBSCRIBED|#Oct_schedule_trigger">
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label>Flag Dates (optional, name:YYYY-MM-DD pipe-separated)</label>
+        <input id="f_flag_dates" class="input" placeholder="SUBSCRIBED:2024-11-19|START:2024-11-18">
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label>Inactive Flags (tracked automatically when flags are removed)</label>
+        <input id="f_inactiveFlags" class="input" placeholder="auto-filled when flags are lost" />
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label>Program Started (timestamp or date)</label>
+        <input id="f_started_at" class="input" placeholder="2024-11-19T12:00 or 2024-11-19">
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label>Unsubscribed</label>
+        <select id="f_unsubscribed" class="input">
+          <option value="false">No</option>
+          <option value="true">Yes</option>
+        </select>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">
+        <button id="btnDelete" class="btn" style="display:none">Delete</button>
+        <button id="btnSave" class="btn primary">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Flag detail modal -->
+<div id="flagModal">
+  <div class="panel">
+    <h3 id="flagModalTitle">Flag</h3>
+    <div class="row"><strong>Date started</strong><span id="flagModalDate">—</span></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button id="flagModalClose" class="btn">Close</button>
+    </div>
+  </div>
+ </div>
+
+<script>
+/* ---------- Storage ---------- */
+const LS_KEY = 'users_table_v1';
+const SMS_API_URL = 'http://127.0.0.1:5000/send-sms';
+let USERS = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+
+function normalizeUser(u){
+  const toList = v => Array.from(new Set((v || []).filter(Boolean)));
+  const flagDates = {};
+  const rawDates = u.flagDates || u.flag_dates || {};
+  Object.entries(rawDates).forEach(([k,v])=>{
+    if (k && v) flagDates[k] = String(v).trim();
+  });
+  const cleanedFlags = toList(u.flags).filter(f => !String(f).includes('_schedule_trigger'));
+  cleanedFlags.forEach(f=>{
+    if (!flagDates[f]) {
+      flagDates[f] = (u.started_at || '').trim() || '';
+    }
+  });
+  return {
+    ...u,
+    groups: toList(u.groups),
+    flags: cleanedFlags,
+    inactiveFlags: toList(u.inactiveFlags || u.inactive_flags).filter(f => !String(f).includes('_schedule_trigger')),
+    flagDates,
+    started_at: (u.started_at || '').trim(),
+    unsubscribed: String(u.unsubscribed ?? 'false').toLowerCase() === 'true',
+    active: String(u.active ?? 'true').toLowerCase() !== 'false'
+  };
+}
+USERS = Array.isArray(USERS) ? USERS.map(normalizeUser) : [];
+
+function persist(){ localStorage.setItem(LS_KEY, JSON.stringify(USERS)); }
+
+/* ---------- File System Access API (true save) ---------- */
+const supportsFS = 'showSaveFilePicker' in window;
+document.getElementById('fsNote').style.display = supportsFS ? 'none' : '';
+
+let usersHandle = null;
+let groupsHandle = null;
+
+async function pickTargets(){
+  if (!supportsFS) return false;
+  usersHandle = await window.showSaveFilePicker({
+    suggestedName: 'users.csv',
+    types: [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }]
+  });
+  groupsHandle = await window.showSaveFilePicker({
+    suggestedName: 'user_groups.csv',
+    types: [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }]
+  });
+  return true;
+}
+
+async function writeFile(handle, contents){
+  const w = await handle.createWritable();
+  await w.write(contents);
+  await w.close();
+}
+
+/* ---------- CSV helpers ---------- */
+function toCSV(list){
+  const esc = s => `"${String(s??'').replace(/"/g,'""')}"`;
+  const header = ['user_id','first_name','last_name','phone','email','groups','flags','flag_dates','inactive_flags','started_at','unsubscribed','active'];
+  const lines = [header.join(',')];
+  for (const u of list){
+    const flagDates = u.flagDates || {};
+    const flagDatesStr = Object.entries(flagDates)
+      .filter(([k,v])=>k)
+      .map(([k,v])=>v ? `${k}:${v}` : k)
+      .join('|');
+    lines.push([
+      u.user_id||'',
+      u.first_name||'',
+      u.last_name||'',
+      u.phone||'',
+      (u.email||'').toLowerCase(),
+      (u.groups||[]).join('|'),
+      (u.flags||[]).join('|'),
+      flagDatesStr,
+      (u.inactiveFlags||[]).join('|'),
+      u.started_at||'',
+      u.unsubscribed===true?'true':'false',
+      u.active===false?'false':'true'
+    ].map(esc).join(','));
+  }
+  return lines.join('\n');
+}
+
+function toUserGroupsCSV(list){
+  const esc = s => `"${String(s??'').replace(/"/g,'""')}"`;
+  const rows = [];
+  rows.push(['user_id','phone','email','group'].join(','));
+  for (const u of list){
+    const groups = (u.groups || []);
+    if (!groups.length) continue;
+    for (const g of groups){
+      rows.push([u.user_id||'', u.phone||'', (u.email||'').toLowerCase(), g].map(esc).join(','));
+    }
+  }
+  return rows.join('\n');
+}
+
+/* ---------- Fallback download ---------- */
+function download(name, text){
+  const blob = new Blob([text], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+}
+
+/* ---------- Parse CSV ---------- */
+function parseCSV(text){
+  const lines = text.split(/\r?\n/).filter(l=>l.trim().length);
+  const [head, ...rest] = lines;
+  const rawKeys = head.split(',').map(x=>x.trim());
+
+  const mapKey = k => {
+    const t = k.toLowerCase().replace(/[^a-z0-9]+/g,'_');
+    if (t.includes('user') && t.includes('id')) return 'user_id';
+    if (t.startsWith('first')) return 'first_name';
+    if (t.startsWith('last')) return 'last_name';
+    if (t.includes('phone')) return 'phone';
+    if (t.includes('email')) return 'email';
+    if (t.startsWith('group')) return 'groups';
+    if (t.includes('inactive') && t.includes('flag')) return 'inactiveFlags';
+    if (t.includes('flag') && t.includes('date')) return 'flag_dates';
+    if (t.includes('flag')) return 'flags';
+    if (t.includes('start')) return 'started_at';
+    if (t.includes('unsub')) return 'unsubscribed';
+    if (t === 'active') return 'active';
+    return t;
+  };
+
+  const keys = rawKeys.map(mapKey);
+
+  return rest.map(l=>{
+    const vals = l.split(',').map(x=>x.replace(/^"|"$/g,'').replace(/""/g,'"').trim());
+    const raw = Object.fromEntries(keys.map((k,i)=>[k, vals[i]||'']));
+
+    const obj = {
+      user_id: raw.user_id || raw.id || '',
+      first_name: raw.first_name || raw.first || '',
+      last_name: raw.last_name || raw.last || '',
+      phone: raw.phone || '',
+      email: raw.email || '',
+      groups: (raw.groups||'').split(/\||;/).map(s=>s.trim()).filter(Boolean),
+      flags: (raw.flags||'').split(/\||;/).map(s=>s.trim()).filter(Boolean),
+      inactiveFlags: (raw.inactiveFlags||'').split(/\||;/).map(s=>s.trim()).filter(Boolean),
+      started_at: (raw.started_at || '').trim(),
+      unsubscribed: String(raw.unsubscribed||'false').toLowerCase()==='true',
+      active: String(raw.active||'true').toLowerCase()!=='false',
+      flagDates: {}
+    };
+
+    const fd = (raw.flag_dates || '').split(/\||;/).map(s=>s.trim()).filter(Boolean);
+    fd.forEach(pair=>{
+      const [k,v] = pair.split(':');
+      if (k) obj.flagDates[k] = (v||'').trim();
+    });
+
+    return obj;
+  });
+}
+
+/* ---------- Render ---------- */
+function render(){
+  const q = document.getElementById('q').value.toLowerCase();
+  const active = document.getElementById('active').value;
+  const gf = document.getElementById('groupFilter').value.trim().toLowerCase();
+  const tbody = document.querySelector('#tbl tbody');
+  tbody.innerHTML='';
+
+  USERS
+    .filter(u => active==='all' ? true : (String(u.active)===active))
+    .filter(u => !gf || (u.groups||[]).some(g => g.toLowerCase().includes(gf)))
+    .filter(u => {
+      if (!q) return true;
+      return [u.user_id,u.first_name,u.last_name,u.phone,u.email,(u.groups||[]).join(' '),(u.flags||[]).join(' '),(u.inactiveFlags||[]).join(' '), u.started_at, u.unsubscribed]
+        .filter(Boolean).some(v => String(v).toLowerCase().includes(q));
+    })
+    .forEach(u=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=`
+        <td>${u.user_id||'<span class="muted">none</span>'}</td>
+        <td>${u.first_name||'<span class="muted">none</span>'}</td>
+        <td>${u.last_name||'<span class="muted">none</span>'}</td>
+        <td class="phone">${u.phone||'<span class="muted">none</span>'}</td>
+        <td>${u.email||'<span class="muted">none</span>'}</td>
+        <td>${(u.groups||[]).map(g=>`<span class="pill">${g}</span>`).join('')}</td>
+        <td>${(u.flags||[]).map(f=>{const d=(u.flagDates||{})[f]; return `<span class="pill flag-pill" data-date="${d||''}">${f}<span class="meta">${d?` ${d}`:''}</span></span>`;}).join('')}</td>
+        <td>${(u.inactiveFlags||[]).map(f=>`<span class="pill inactive">${f}</span>`).join('')}</td>
+        <td>${u.started_at || '<span class="muted">—</span>'}</td>
+        <td>${u.unsubscribed ? '<span class="pill unsub">Unsubscribed</span>' : '<span class="muted">—</span>'}</td>
+        <td>
+          <button class="btn" data-act="edit">Edit</button>
+          <button class="btn" data-act="delete">Remove</button>
+        </td>
+      `;
+      const editBtn = tr.querySelector('[data-act="edit"]');
+      const delBtn  = tr.querySelector('[data-act="delete"]');
+
+      editBtn.addEventListener('click',()=> openModal(u));
+      delBtn.addEventListener('click',()=>{
+        if (!confirm('Remove this user?')) return;
+        const idx = USERS.indexOf(u);
+        if (idx >= 0){
+          USERS.splice(idx,1);
+          persist();
+          render();
+        }
+      });
+
+      tbody.appendChild(tr);
+    });
+
+  // Open flag modal on click to show details without clutter
+  const flagModal = document.getElementById('flagModal');
+  const flagTitle = document.getElementById('flagModalTitle');
+  const flagDate  = document.getElementById('flagModalDate');
+  const flagClose = document.getElementById('flagModalClose');
+
+  function closeFlagModal(){ flagModal.classList.remove('show'); }
+  if (flagClose) flagClose.onclick = closeFlagModal;
+  if (flagModal) flagModal.addEventListener('click', (e)=>{
+    if (e.target === flagModal) closeFlagModal();
+  });
+
+  tbody.querySelectorAll('.flag-pill').forEach(pill=>{
+    pill.addEventListener('click', ()=>{
+      const name = pill.childNodes[0].nodeValue.trim();
+      const date = pill.dataset.date || '';
+      if (flagTitle) flagTitle.textContent = name || 'Flag';
+      if (flagDate) flagDate.textContent = date || '—';
+      if (flagModal) flagModal.classList.add('show');
+    });
+  });
+}
+
+/* ---------- Modal (Add/Edit) ---------- */
+const modal = document.getElementById('modal');
+const groupInput = document.getElementById('groupInput');
+const groupsBox = document.getElementById('groupsBox');
+const f_id = document.getElementById('f_id');
+const f_active = document.getElementById('f_active');
+const f_first = document.getElementById('f_first');
+const f_last = document.getElementById('f_last');
+const f_phone = document.getElementById('f_phone');
+const f_email = document.getElementById('f_email');
+const f_flags = document.getElementById('f_flags');
+const f_inactiveFlags = document.getElementById('f_inactiveFlags');
+const f_flag_dates = document.getElementById('f_flag_dates');
+const f_started_at = document.getElementById('f_started_at');
+const f_unsubscribed = document.getElementById('f_unsubscribed');
+let editing = null;
+
+function pill(label, onX){
+  const el = document.createElement('span'); el.className='pill'; el.innerHTML = `${label} <button title="remove">×</button>`;
+  el.querySelector('button').onclick = () => onX && onX();
+  return el;
+}
+
+function refreshGroupPills(u){
+  [...groupsBox.querySelectorAll('.pill')].forEach(n=>n.remove());
+  (u.groups||[]).forEach((g,idx)=>{
+    groupsBox.insertBefore(pill(g, ()=>{ u.groups.splice(idx,1); refreshGroupPills(u); }), groupInput);
+  });
+}
+
+function openModal(u){
+  editing = u ? u : { user_id:'', first_name:'', last_name:'', phone:'', email:'', groups:[], flags:[], inactiveFlags:[], flagDates:{}, started_at:'', unsubscribed:false, active:true };
+  if (!editing.inactiveFlags) editing.inactiveFlags = [];
+  if (editing.unsubscribed === undefined) editing.unsubscribed = false;
+  if (!editing.flagDates) editing.flagDates = {};
+  document.getElementById('modalTitle').textContent = u ? 'Edit User' : 'Add User';
+  document.getElementById('btnDelete').style.display = u ? '' : 'none';
+
+  f_id.value = editing.user_id||'';
+  f_active.value = editing.active===false?'false':'true';
+  f_first.value = editing.first_name||'';
+  f_last.value  = editing.last_name||'';
+  f_phone.value = editing.phone||'';
+  f_email.value = editing.email||'';
+  f_flags.value = (editing.flags||[]).join('|');
+  f_inactiveFlags.value = (editing.inactiveFlags||[]).join('|');
+  f_flag_dates.value = Object.entries(editing.flagDates||{}).map(([k,v])=>v?`${k}:${v}`:k).join('|');
+  f_started_at.value = editing.started_at || '';
+  f_unsubscribed.value = editing.unsubscribed ? 'true' : 'false';
+
+  refreshGroupPills(editing);
+  groupInput.value='';
+  modal.classList.add('show');
+  groupInput.focus();
+}
+
+function closeModal(){ modal.classList.remove('show'); editing=null; }
+document.getElementById('closeModal').onclick = closeModal;
+document.getElementById('btnAdd').onclick = ()=> openModal(null);
+
+groupInput.addEventListener('keydown', (e)=>{
+  if (e.key==='Enter'){
+    const v = groupInput.value.trim();
+    if (v){
+      if (!editing.groups) editing.groups=[];
+      if (!editing.groups.includes(v)) editing.groups.push(v);
+      groupInput.value='';
+      refreshGroupPills(editing);
+    }
+    e.preventDefault();
+  }
+});
+
+document.getElementById('btnSave').onclick = ()=>{
+  const normPhone = s => (s||'').replace(/[^\d+]/g,'');
+  const normEmail = s => (s||'').trim().toLowerCase();
+  const today = new Date().toISOString().slice(0,10);
+
+  const parsedFlagDates = {};
+  (f_flag_dates.value||'').split('|').map(s=>s.trim()).filter(Boolean).forEach(entry=>{
+    const [k,v] = entry.split(':');
+    if (k) parsedFlagDates[k] = (v||'').trim();
+  });
+
+  let flags = (f_flags.value||'').split('|').map(s=>s.trim()).filter(Boolean).filter(f => !f.includes('_schedule_trigger'));
+  let inactiveFlags = (f_inactiveFlags.value||'').split('|').map(s=>s.trim()).filter(Boolean).filter(f => !f.includes('_schedule_trigger'));
+
+  const flagDates = editing.flagDates || {};
+  flags.forEach(f=>{
+    if (parsedFlagDates[f]) {
+      flagDates[f] = parsedFlagDates[f];
+    } else if (!flagDates[f]) {
+      flagDates[f] = today;
+    }
+  });
+
+  Object.assign(editing, {
+    user_id: f_id.value.trim(),
+    active:  f_active.value==='true',
+    first_name: f_first.value.trim(),
+    last_name:  f_last.value.trim(),
+    phone: normPhone(f_phone.value),
+    email: normEmail(f_email.value),
+    flags,
+    inactiveFlags,
+    flagDates,
+    started_at: f_started_at.value.trim(),
+    unsubscribed: f_unsubscribed.value === 'true'
+  });
+
+  if (!USERS.includes(editing)) USERS.push(editing);
+  persist(); render(); closeModal();
+};
+
+document.getElementById('btnDelete').onclick = ()=>{
+  const idx = USERS.indexOf(editing);
+  if (idx>=0) USERS.splice(idx,1);
+  persist(); render(); closeModal();
+};
+
+/* ---------- CSV import/export/save ---------- */
+document.getElementById('csv').addEventListener('change', (e)=>{
+  const file = e.target.files[0]; if (!file) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    const incoming = parseCSV(ev.target.result);
+    const keyOf = u => u.user_id || u.phone;
+    const map = new Map(USERS.map(u=>[keyOf(u), u]));
+    const changeLog = [];
+    incoming.forEach(u=>{
+      u.flags = Array.from(new Set((u.flags || []).filter(f => !String(f).includes('_schedule_trigger'))));
+      u.inactiveFlags = Array.from(new Set((u.inactiveFlags || []).filter(f => !String(f).includes('_schedule_trigger'))));
+      u.started_at = (u.started_at || '').trim();
+      u.unsubscribed = String(u.unsubscribed ?? 'false').toLowerCase() === 'true';
+      u.flagDates = u.flagDates || {};
+
+      const k = keyOf(u); const prev = map.get(k);
+      if (prev){
+        prev.first_name = u.first_name || prev.first_name;
+        prev.last_name  = u.last_name  || prev.last_name;
+        prev.phone      = u.phone      || prev.phone;
+        prev.email      = u.email      || prev.email;
+        prev.active     = ('active' in u) ? u.active : prev.active;
+        prev.groups = [...new Set([...(prev.groups||[]), ...(u.groups||[])])];
+
+        const prevActive = new Set(prev.flags || []);
+        const incomingActive = new Set(u.flags || []);
+        const prevInactive = new Set(prev.inactiveFlags || []);
+
+        const gained = [...incomingActive].filter(f => !prevActive.has(f));
+        const lost   = [...prevActive].filter(f => !incomingActive.has(f));
+
+        // Remove any re-activated flags from inactive
+        [...incomingActive].forEach(f => prevInactive.delete(f));
+        // Add newly lost flags to inactive
+        lost.forEach(f => prevInactive.add(f));
+        // Also merge any inbound inactive flags
+        u.inactiveFlags.forEach(f => prevInactive.add(f));
+
+        prev.flags = [...incomingActive];
+        prev.inactiveFlags = [...prevInactive];
+        if (u.started_at) prev.started_at = u.started_at;
+        if ('unsubscribed' in u) prev.unsubscribed = u.unsubscribed;
+        prev.flagDates = prev.flagDates || {};
+        // Apply incoming explicit dates
+        Object.entries(u.flagDates||{}).forEach(([k,v])=>{
+          if (k && v) prev.flagDates[k] = v;
+        });
+        // Set dates for newly gained flags if missing
+        const today = new Date().toISOString().slice(0,10);
+        gained.forEach(f=>{
+          if (!prev.flagDates[f]) prev.flagDates[f] = today;
+        });
+
+        if (gained.length || lost.length){
+          changeLog.push({
+            user: k || '(unknown)',
+            gained: gained.join('|') || '',
+            lost: lost.join('|') || ''
+          });
+        }
+      } else {
+        // New user: ensure flag dates default to today for any flags without dates
+        const today = new Date().toISOString().slice(0,10);
+        const fd = {};
+        Object.entries(u.flagDates||{}).forEach(([k,v])=>{
+          if (k) fd[k] = v || today;
+        });
+        u.flags.forEach(f=>{
+          if (!fd[f]) fd[f] = today;
+        });
+        u.flagDates = fd;
+        map.set(k, u);
+      }
+    });
+    USERS = [...map.values()];
+    if (changeLog.length){
+      console.table ? console.table(changeLog) : console.log('Flag changes', changeLog);
+    }
+    persist(); render();
+  };
+  r.readAsText(file);
+});
+
+document.getElementById('btnExport').addEventListener('click', ()=>{
+  const csv = toCSV(USERS);
+  download('users-export.csv', csv);
+});
+
+document.getElementById('btnSaveAll').addEventListener('click', async ()=>{
+  persist();
+  const usersCsv = toCSV(USERS);
+  const groupsCsv = toUserGroupsCSV(USERS);
+
+  if (supportsFS){
+    try {
+      if (!usersHandle || !groupsHandle){
+        await pickTargets();
+      }
+      await writeFile(usersHandle, usersCsv);
+      await writeFile(groupsHandle, groupsCsv);
+    } catch (err){
+      console.error(err);
+      alert('Save failed or was cancelled.');
+    }
+  } else {
+    download('users.csv', usersCsv);
+    download('user_groups.csv', groupsCsv);
+  }
+});
+
+/* ---------- Filters ---------- */
+['q','active','groupFilter'].forEach(id=> document.getElementById(id).addEventListener('input', render));
+
+render();
+</script>
+</body>
+</html>

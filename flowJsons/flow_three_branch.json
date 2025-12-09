@@ -1,0 +1,128 @@
+{
+  "meta": {
+    "version": 1,
+    "exportedAt": "2024-11-19T00:00:00.000Z",
+    "flag": "THREE_BRANCH",
+    "fileName": "flow_three_branch.json"
+  },
+  "nodes": [
+    {
+      "id": "case_root",
+      "type": "case",
+      "x": 200,
+      "y": 120,
+      "q": "Choose a path to explore:",
+      "rows": [
+        { "match": "Option A", "resp": "A" },
+        { "match": "Option B", "resp": "B" },
+        { "match": "Option C", "resp": "C" }
+      ],
+      "schedule": { "start": "", "end": "", "days": [], "indefinitely": false },
+      "isRoot": true
+    },
+    {
+      "id": "case_a",
+      "type": "case",
+      "x": 700,
+      "y": 40,
+      "q": "You picked A. Which A-path?",
+      "rows": [
+        { "match": "A1", "resp": "A1" },
+        { "match": "A2", "resp": "A2" }
+      ],
+      "schedule": { "start": "", "end": "", "days": [], "indefinitely": false }
+    },
+    {
+      "id": "case_b",
+      "type": "case",
+      "x": 700,
+      "y": 200,
+      "q": "You picked B. Which B-path?",
+      "rows": [
+        { "match": "B1", "resp": "B1" },
+        { "match": "B2", "resp": "B2" }
+      ],
+      "schedule": { "start": "", "end": "", "days": [], "indefinitely": false }
+    },
+    {
+      "id": "case_c",
+      "type": "case",
+      "x": 700,
+      "y": 360,
+      "q": "You picked C. Which C-path?",
+      "rows": [
+        { "match": "C1", "resp": "C1" },
+        { "match": "C2", "resp": "C2" }
+      ],
+      "schedule": { "start": "", "end": "", "days": [], "indefinitely": false }
+    },
+    {
+      "id": "ans_a1",
+      "type": "answer",
+      "x": 1100,
+      "y": 0,
+      "text": "Path A1 response.",
+      "followQ": "Anything else on A1?",
+      "followRows": []
+    },
+    {
+      "id": "ans_a2",
+      "type": "answer",
+      "x": 1100,
+      "y": 120,
+      "text": "Path A2 response.",
+      "followQ": "Anything else on A2?",
+      "followRows": []
+    },
+    {
+      "id": "ans_b1",
+      "type": "answer",
+      "x": 1100,
+      "y": 200,
+      "text": "Path B1 response.",
+      "followQ": "Anything else on B1?",
+      "followRows": []
+    },
+    {
+      "id": "ans_b2",
+      "type": "answer",
+      "x": 1100,
+      "y": 320,
+      "text": "Path B2 response.",
+      "followQ": "Anything else on B2?",
+      "followRows": []
+    },
+    {
+      "id": "ans_c1",
+      "type": "answer",
+      "x": 1100,
+      "y": 440,
+      "text": "Path C1 response.",
+      "followQ": "Anything else on C1?",
+      "followRows": []
+    },
+    {
+      "id": "ans_c2",
+      "type": "answer",
+      "x": 1100,
+      "y": 560,
+      "text": "Path C2 response.",
+      "followQ": "Anything else on C2?",
+      "followRows": []
+    }
+  ],
+  "connections": [
+    { "from": { "node": "case_root", "port": "row", "index": 0 }, "to": { "node": "case_a", "port": "in" }, "owner": "case_root" },
+    { "from": { "node": "case_root", "port": "row", "index": 1 }, "to": { "node": "case_b", "port": "in" }, "owner": "case_root" },
+    { "from": { "node": "case_root", "port": "row", "index": 2 }, "to": { "node": "case_c", "port": "in" }, "owner": "case_root" },
+
+    { "from": { "node": "case_a", "port": "row", "index": 0 }, "to": { "node": "ans_a1", "port": "in" }, "owner": "case_a" },
+    { "from": { "node": "case_a", "port": "row", "index": 1 }, "to": { "node": "ans_a2", "port": "in" }, "owner": "case_a" },
+
+    { "from": { "node": "case_b", "port": "row", "index": 0 }, "to": { "node": "ans_b1", "port": "in" }, "owner": "case_b" },
+    { "from": { "node": "case_b", "port": "row", "index": 1 }, "to": { "node": "ans_b2", "port": "in" }, "owner": "case_b" },
+
+    { "from": { "node": "case_c", "port": "row", "index": 0 }, "to": { "node": "ans_c1", "port": "in" }, "owner": "case_c" },
+    { "from": { "node": "case_c", "port": "row", "index": 1 }, "to": { "node": "ans_c2", "port": "in" }, "owner": "case_c" }
+  ]
+}

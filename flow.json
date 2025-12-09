@@ -1,0 +1,171 @@
+{
+  "meta": {
+    "version": 2,
+    "exportedAt": "2025-11-14T00:00:00.000Z",
+    "fileName": "testFlow.json"
+  },
+  "nodes": [
+    {
+      "id": "case_week1",
+      "type": "case",
+      "x": 200,
+      "y": 120,
+      "q": "Week 1 message: How are you feeling about your heart health this week?",
+      "rows": [
+        {
+          "match": "Reply",
+          "resp": "Week 1 reply"
+        }
+      ],
+      "schedule": {
+        "start": "2025-11-01",
+        "end": "2025-11-07",
+        "days": [],
+        "indefinitely": false
+      }
+    },
+    {
+      "id": "ans_week1",
+      "type": "answer",
+      "x": 900,
+      "y": 120,
+      "text": "Thanks for checking in for Week 1. This is the first scheduled message in the series.",
+      "followQ": "",
+      "followRows": []
+    },
+    {
+      "id": "case_week2",
+      "type": "case",
+      "x": 200,
+      "y": 520,
+      "q": "Week 2 message: What is one small habit you improved this week?",
+      "rows": [
+        {
+          "match": "Reply",
+          "resp": "Week 2 reply"
+        }
+      ],
+      "schedule": {
+        "start": "2025-11-08",
+        "end": "2025-11-14",
+        "days": [],
+        "indefinitely": false
+      }
+    },
+    {
+      "id": "ans_week2",
+      "type": "answer",
+      "x": 900,
+      "y": 520,
+      "text": "Nice work\u2014this is the Week 2 scheduled response.",
+      "followQ": "",
+      "followRows": []
+    },
+    {
+      "id": "case_week3",
+      "type": "case",
+      "x": 200,
+      "y": 920,
+      "q": "Week 3 message: Have you been able to stay active most days?",
+      "rows": [
+        {
+          "match": "Reply",
+          "resp": "Week 3 reply"
+        }
+      ],
+      "schedule": {
+        "start": "2025-11-15",
+        "end": "2025-11-21",
+        "days": [],
+        "indefinitely": false
+      }
+    },
+    {
+      "id": "ans_week3",
+      "type": "answer",
+      "x": 900,
+      "y": 920,
+      "text": "This is the Week 3 scheduled response.",
+      "followQ": "",
+      "followRows": []
+    },
+    {
+      "id": "case_week4",
+      "type": "case",
+      "x": 200,
+      "y": 1320,
+      "q": "Week 4 message: What\u2019s one change you want to carry forward next month?",
+      "rows": [
+        {
+          "match": "Reply",
+          "resp": "Week 4 reply"
+        }
+      ],
+      "schedule": {
+        "start": "2025-11-22",
+        "end": "2025-11-30",
+        "days": [],
+        "indefinitely": false
+      }
+    },
+    {
+      "id": "ans_week4",
+      "type": "answer",
+      "x": 900,
+      "y": 1320,
+      "text": "Week 4 scheduled response\u2014nice job making it through the month.",
+      "followQ": "",
+      "followRows": []
+    }
+  ],
+  "connections": [
+    {
+      "from": {
+        "node": "case_week1",
+        "port": "row",
+        "index": 0
+      },
+      "to": {
+        "node": "ans_week1",
+        "port": "in"
+      },
+      "owner": "case_week1"
+    },
+    {
+      "from": {
+        "node": "case_week2",
+        "port": "row",
+        "index": 0
+      },
+      "to": {
+        "node": "ans_week2",
+        "port": "in"
+      },
+      "owner": "case_week2"
+    },
+    {
+      "from": {
+        "node": "case_week3",
+        "port": "row",
+        "index": 0
+      },
+      "to": {
+        "node": "ans_week3",
+        "port": "in"
+      },
+      "owner": "case_week3"
+    },
+    {
+      "from": {
+        "node": "case_week4",
+        "port": "row",
+        "index": 0
+      },
+      "to": {
+        "node": "ans_week4",
+        "port": "in"
+      },
+      "owner": "case_week4"
+    }
+  ]
+}
